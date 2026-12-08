@@ -1,59 +1,41 @@
-# GPT-6 Astra · Vercel deployment
+# GPT-6 Astra · Public Vercel deployment
 
 This repository contains the Flask backend and browser chat UI configured for Vercel's Python Functions runtime.
 
 ## Repository files
 
-- `app.py` — Vercel entry point; restores the bundled source files before importing Flask
+- `app.py` — Vercel entry point; restores packaged source and disables the HTTP Basic Auth gate
 - `gpt6.py.gz.b64` — compressed backend source
 - `index.html.gz.b64` — compressed browser interface
-- `unpack_sources.py` — restores readable `gpt6.py` and `index.html` for local editing
+- `unpack_sources.py` — restores readable source files for local development
 - `requirements.txt` — Flask and requests dependencies
 - `vercel.json` — function settings and source-asset inclusion
 - `.python-version` — Python 3.12
-- `.env.example` — environment-variable template
 
 ## Deploy on Vercel
 
-1. Import this GitHub repository in [Vercel](https://vercel.com/new).
-2. Keep the project root set to the repository root.
-3. Leave build and output settings on automatic defaults.
-4. Add these environment variables in **Project → Settings → Environment Variables**:
-
-   | Name | Required | Value |
-   |---|---:|---|
-   | `APP_PASSWORD` | Yes | A strong password used to protect the site |
-   | `SESSION_SECRET` | Yes | A long random secret used to sign chat-session tokens |
-   | `DEVICE_ID` | Recommended | A stable 20-digit number for this deployment |
-   | `CHATGPT_TOKEN` | Optional | Only if your setup requires a bearer token |
-
-5. Deploy. Opening the website will show a browser username/password prompt. The username can be anything; use `APP_PASSWORD` as the password.
+1. Import this repository in [Vercel](https://vercel.com/new), or wait for the GitHub integration to deploy the latest commit.
+2. Keep the project root set to the repository root and use automatic build defaults.
+3. Set `SESSION_SECRET` to a long random secret in **Project → Settings → Environment Variables**.
+4. Set `DEVICE_ID` if required by your upstream integration.
+5. Do not set `APP_PASSWORD`; this deployment is public and does not require visitor login.
 6. Redeploy after changing environment variables.
 
-Generate secure values locally with:
+Generate a session secret locally:
 
 ```bash
-python -c "import secrets; print('APP_PASSWORD=' + secrets.token_urlsafe(24)); print('SESSION_SECRET=' + secrets.token_urlsafe(48)); print('DEVICE_ID=' + str(secrets.randbelow(9 * 10**19) + 10**19))"
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Do not put generated values in GitHub. Add them only to Vercel Environment Variables. Never publish `APP_PASSWORD`, `SESSION_SECRET`, or `CHATGPT_TOKEN`.
+Never publish `SESSION_SECRET` or any upstream API credentials in GitHub.
 
-## Local development
+## Anonymous chat history
 
-Restore the readable source files, then install and run:
-
-```bash
-python unpack_sources.py
-python -m venv .venv
-# Windows:
-.venv\\Scripts\\activate
-# macOS/Linux:
-source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
-```
-
-Open `http://127.0.0.1:8000`. A development-only session-signing secret is used locally when `SESSION_SECRET` is not set.
+- Visitors do not need an account or login.
+- The browser stores its own chat list in `localStorage`; one visitor's browser history is not shown to another visitor.
+- The signed `session_id` returned by `/chat` carries the upstream conversation identifiers so the same chat can continue.
+- Browser history is local to that browser and device. It does not sync across devices or browsers and can be cleared by the visitor.
+- This is anonymous browser history, not cloud account history.
 
 ## Endpoints
 
@@ -62,10 +44,11 @@ Open `http://127.0.0.1:8000`. A development-only session-signing secret is used 
 - `/chat` — GET or POST chat endpoint
 - `/reset` — stateless reset endpoint
 
-## Deployment notes
+## Important security and usage notes
 
-- Vercel instances are ephemeral, so conversation and parent-message identifiers are carried in an HMAC-signed token stored by the browser. The chat list and displayed message history remain in browser `localStorage`.
-- The password gate uses HTTP Basic Authentication and protects both the UI and API routes. Do not remove it from a public deployment.
-- The backend calls the Android ChatGPT app's internal `/backend-api/...` endpoints, not a documented public API. Hosting the code does not guarantee the upstream service will continue to accept these requests; its protocol or access requirements can change at any time.
-- The function is configured for a maximum duration of 300 seconds. Actual limits depend on your Vercel plan and account settings.
-- If you set `CHATGPT_TOKEN`, add it only in Vercel Environment Variables. It is never required in the source code.
+- The app is public. Anyone can use the chat endpoint, so upstream usage and costs/quotas can be consumed by anonymous visitors. Add rate limiting or a usage cap before sharing widely.
+- The session token is a bearer token. Do not publish or share a live `session_id`; anyone holding it may be able to continue that conversation until the signing secret is rotated.
+- Rotating `SESSION_SECRET` invalidates previously issued session tokens.
+- Vercel instances are ephemeral. Conversation identifiers are carried in the signed browser token; message history is saved in browser `localStorage`.
+- The backend calls the Android ChatGPT app's internal `/backend-api/...` endpoints, not a documented public API. Upstream protocol or access requirements can change at any time.
+- Actual function duration limits depend on your Vercel plan and account settings.
