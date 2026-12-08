@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+device.id
+cgpt.db
+sse_last.log
+.vercel/
